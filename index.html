@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>羽智双星 · 羽毛球对战</title>
+  <link rel="icon" href="./assets/shuttle.ico" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="game-shell" class="app-shell" inert>
+    <!-- Top BWF Broadcast Control & Scorebug Bar -->
+    <header class="topbar" role="banner">
+      <h1 class="brand-title">羽智双星</h1>
+      <div class="scorebug" aria-live="polite" aria-label="比分与发球方">
+        <div class="team-pill team-left">
+          <img id="scorebug-avatar-left" class="scorebug-avatar" src="./assets/skins/bluebox_cyan.jpg" alt="" />
+          <span class="team-name">蓝方</span>
+          <span class="serve-badge" id="serve-left-indicator" title="当前发球方">发球</span>
+          <strong class="team-score tabular" id="score-left">0</strong>
+        </div>
+
+        <div class="match-meta">
+          <div class="meta-badges-row">
+            <span class="meta-top" id="match-target-label">11分制 · 双打</span>
+            <span class="callout-badge badge-deuce hidden" id="badge-deuce">平分</span>
+            <span class="callout-badge badge-gp hidden" id="badge-gamepoint">局点</span>
+          </div>
+          <span class="meta-bottom tabular" id="rally-speed-readout">0 拍 · 0 公里/时</span>
+        </div>
+
+        <div class="team-pill team-right">
+          <strong class="team-score tabular" id="score-right">0</strong>
+          <span class="serve-badge hidden" id="serve-right-indicator" title="当前发球方">发球</span>
+          <span class="team-name">红方</span>
+          <img id="scorebug-avatar-right" class="scorebug-avatar" src="./assets/skins/rymans_blaze.jpg" alt="" />
+        </div>
+      </div>
+
+      <!-- Top Quick Toolbar -->
+      <div class="toolbar-actions">
+        <select id="venue-select" class="ui-select" aria-label="比赛球馆" title="切换比赛球馆">
+          <option value="classic">经典球馆</option>
+          <option value="morning">晨光训练馆</option>
+          <option value="night">夜赛主馆</option>
+          <option value="rain">松雨球馆</option>
+        </select>
+        <button type="button" id="btn-seat-drawer" class="ui-btn ui-btn-icon" aria-expanded="false" aria-controls="seat-config-bar">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+          <span>对局设置</span>
+        </button>
+
+        <button type="button" id="btn-restart" class="ui-btn ui-btn-primary">
+          新开一局
+        </button>
+        <button type="button" id="btn-open-menu" class="ui-btn ui-btn-icon" title="返回开始主菜单 (Esc)" aria-label="打开主菜单">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M3 10.5 12 3l9 7.5"></path>
+            <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"></path>
+          </svg>
+          <span>主菜单</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Collapsible Drawer 1: Seat Controllers, Formation & Score Limit -->
+    <section id="seat-config-bar" class="drawer-panel seat-config-bar collapsed" aria-label="对局设置">
+      <div class="match-settings-actions">
+        <div class="mode-segmented" role="group" aria-label="单打与双打赛制切换">
+          <button type="button" id="btn-mode-singles" class="seg-btn" aria-pressed="false">
+            单打
+          </button>
+          <button type="button" id="btn-mode-doubles" class="seg-btn seg-active" aria-pressed="true">
+            双打
+          </button>
+        </div>
+        <div class="control-group">
+          <label for="preset-select" class="sr-only">对战模式</label>
+          <select id="preset-select" class="ui-select">
+            <option value="p1_ai_vs_tactical" selected>单人挑战</option>
+            <option value="p1_ai_vs_rl_master">大师挑战</option>
+            <option value="coop_vs_ai">双人同屏</option>
+            <option value="ai_duel_rl_vs_fsm">大师对阵基础选手</option>
+            <option value="custom">自定义对局</option>
+          </select>
+        </div>
+        <button type="button" id="btn-skin-drawer" class="ui-btn ui-btn-icon" aria-expanded="false" aria-controls="skin-drawer">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"></path>
+          </svg>
+          <span>角色皮肤</span>
+        </button>
+
+        <button type="button" id="btn-ai-overlay" class="ui-btn ui-btn-active" aria-pressed="true">
+          落点提示 · 开
+        </button>
+        <button type="button" id="btn-speed" class="ui-btn tabular" title="切换比赛播放速度">
+          1 倍速
+        </button>
+        <button type="button" id="btn-sound" class="ui-btn ui-btn-active" aria-pressed="true" aria-label="切换音效开关">
+          音效 · 开
+        </button>
+      </div>
+      <div class="seat-item">
+        <label for="ctrl-L1">蓝方一号 (主将)</label>
+        <select id="ctrl-L1" class="ui-select-sm">
+          <option value="human_p1" selected>玩家一</option>
+          <option value="ai_fsm">基础选手</option>
+          <option value="ai_utility">战术选手</option>
+          <option value="ai_rl_novice">入门选手</option>
+          <option value="ai_rl_club">进阶选手</option>
+          <option value="ai_rl_master">大师选手</option>
+        </select>
+      </div>
+      <div class="seat-item" id="seat-wrap-L2">
+        <label for="ctrl-L2">蓝方二号 (双打搭档)</label>
+        <select id="ctrl-L2" class="ui-select-sm">
+          <option value="human_p2">玩家二</option>
+          <option value="ai_fsm">基础选手</option>
+          <option value="ai_utility" selected>战术选手</option>
+          <option value="ai_rl_novice">入门选手</option>
+          <option value="ai_rl_club">进阶选手</option>
+          <option value="ai_rl_master">大师选手</option>
+        </select>
+      </div>
+      <div class="seat-item">
+        <label for="ctrl-R1">红方一号 (对手主将)</label>
+        <select id="ctrl-R1" class="ui-select-sm">
+          <option value="human_p2">玩家二</option>
+          <option value="ai_fsm">基础选手</option>
+          <option value="ai_utility" selected>战术选手</option>
+          <option value="ai_rl_novice">入门选手</option>
+          <option value="ai_rl_club">进阶选手</option>
+          <option value="ai_rl_master">大师选手</option>
+        </select>
+      </div>
+      <div class="seat-item" id="seat-wrap-R2">
+        <label for="ctrl-R2">红方二号 (对手搭档)</label>
+        <select id="ctrl-R2" class="ui-select-sm">
+          <option value="ai_fsm" selected>基础选手</option>
+          <option value="ai_utility">战术选手</option>
+          <option value="ai_rl_novice">入门选手</option>
+          <option value="ai_rl_club">进阶选手</option>
+          <option value="ai_rl_master">大师选手</option>
+        </select>
+      </div>
+      <div class="seat-item" id="seat-wrap-formation">
+        <label for="formation-left">蓝方双打阵型</label>
+        <select id="formation-left" class="ui-select-sm">
+          <option value="auto" selected>自动轮转</option>
+          <option value="attack_fb">前封后攻 (进攻站位)</option>
+          <option value="defense_ss">分区协防 (防守站位)</option>
+        </select>
+      </div>
+      <div class="seat-item">
+        <label for="score-limit-select">目标局分</label>
+        <select id="score-limit-select" class="ui-select-sm">
+          <option value="7">7 分快赛</option>
+          <option value="11" selected>11 分标准</option>
+          <option value="21">21 分国际赛</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- Collapsible Drawer 2: Anime Character Skin Wardrobe -->
+    <section id="skin-drawer" class="drawer-panel skin-drawer collapsed" aria-label="二次元角色皮肤工坊">
+      <div class="skin-gallery" id="skin-gallery">
+        <!-- Populated dynamically from SKIN_LIST by ui.js -->
+      </div>
+      <div class="skin-assign-strip">
+        <div class="seat-item">
+          <label for="skin-L1">蓝方一号 形象</label>
+          <select id="skin-L1" class="ui-select-sm"></select>
+        </div>
+        <div class="seat-item" id="skin-wrap-L2">
+          <label for="skin-L2">蓝方二号 形象</label>
+          <select id="skin-L2" class="ui-select-sm"></select>
+        </div>
+        <div class="seat-item">
+          <label for="skin-R1">红方一号 形象</label>
+          <select id="skin-R1" class="ui-select-sm"></select>
+        </div>
+        <div class="seat-item" id="skin-wrap-R2">
+          <label for="skin-R2">红方二号 形象</label>
+          <select id="skin-R2" class="ui-select-sm"></select>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Widescreen HiDPI BWF Court Canvas + Broadcast DOM Overlays -->
+    <main class="arena-section">
+      <div class="canvas-wrapper">
+        <canvas id="court-canvas" width="1200" height="480" tabindex="-1" aria-label="羽毛球比赛主赛场画面"></canvas>
+
+        <!-- DOM Overlay 1: Human Serve Pill Guide -->
+        <div id="dom-serve-overlay" class="serve-guide-overlay hidden" role="status" aria-live="polite">
+          <img id="serve-guide-avatar" class="serve-guide-avatar" src="./assets/skins/bluebox_cyan.jpg" alt="" />
+          <div class="serve-guide-body">
+            <strong id="serve-guide-who">轮到你发球 (蓝方一号)</strong>
+            <span id="serve-guide-keys">
+              按 <kbd>J</kbd> 发网前小球 · 按 <kbd>L</kbd> / <kbd>空格</kbd> 偷发后场球 · <kbd>A</kbd> <kbd>D</kbd> 调整站位
+            </span>
+          </div>
+        </div>
+
+        <!-- DOM Overlay 2: Post-Match Battle Report Panel -->
+        <div id="dom-gameover-overlay" class="gameover-overlay hidden" role="dialog" aria-modal="false" aria-labelledby="gameover-title">
+          <div class="gameover-card">
+            <div class="gameover-header">
+              <img id="gameover-mvp-avatar" class="gameover-mvp-avatar" src="./assets/skins/bluebox_cyan.jpg" alt="" />
+              <div>
+                <span class="gameover-eyebrow" id="gameover-mvp-tag">本场最佳球员</span>
+                <h2 id="gameover-title" class="gameover-title">蓝方组合获胜!</h2>
+              </div>
+              <div class="gameover-final-score tabular" id="gameover-score-pill">11 : 7</div>
+            </div>
+
+            <div class="gameover-metrics-grid tabular">
+              <div class="go-metric">
+                <span>总回合拍数 / 最长多拍</span>
+                <strong id="go-rally-stat">64 拍 / 18 拍</strong>
+              </div>
+              <div class="go-metric">
+                <span>全场最高球速</span>
+                <strong id="go-peak-stat">401 公里/时</strong>
+              </div>
+              <div class="go-metric">
+                <span>蓝方重杀 / 吊球得分手段</span>
+                <strong id="go-left-atk" class="txt-left">12 杀 / 6 吊</strong>
+              </div>
+              <div class="go-metric">
+                <span>红方重杀 / 吊球得分手段</span>
+                <strong id="go-right-atk" class="txt-right">8 杀 / 4 吊</strong>
+              </div>
+            </div>
+
+            <div class="gameover-actions">
+              <button type="button" id="btn-overlay-restart" class="ui-btn ui-btn-primary">
+                再来一局 (R)
+              </button>
+              <button type="button" id="btn-overlay-deploy-rl" class="ui-btn ui-btn-accent">
+                派训练选手上场
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Floating Popover: Full P1/P2 Dual-Player Keymap Reference -->
+        <div id="keymap-popover" class="keymap-popover hidden" role="region" aria-label="双人键位表">
+          <div class="keymap-header">
+            <strong>双人同屏完整键位对照表</strong>
+            <button type="button" id="btn-keymap-close" class="keymap-close" aria-label="关闭键位说明">✕</button>
+          </div>
+          <div class="keymap-cols">
+            <div>
+              <h4>玩家一（主键盘）</h4>
+              <ul>
+                <li><kbd>A</kbd> <kbd>D</kbd> 左右移动 · <kbd>Shift</kbd> 冲刺救球</li>
+                <li><kbd>W</kbd> 起跳争高点（配合高点跳杀）</li>
+                <li><kbd>J</kbd> 高远球 / 短发球（<kbd>S</kbd>+<kbd>J</kbd> 平抽）</li>
+                <li><kbd>K</kbd> 网前轻吊 · <kbd>L</kbd> / <kbd>空格</kbd> 扣杀 / 偷后场</li>
+                <li><kbd>Q</kbd> 双打切换前后场主控 · <kbd>Tab</kbd> 切换阵型</li>
+              </ul>
+            </div>
+            <div>
+              <h4>玩家二（方向键区）</h4>
+              <ul>
+                <li><kbd>←</kbd> <kbd>→</kbd> 左右移动 · <kbd>右Ctrl</kbd> / <kbd>/</kbd> 冲刺</li>
+                <li><kbd>↑</kbd> 起跳争高点</li>
+                <li><kbd>U</kbd> 或 <kbd>1</kbd> 高远球 / 短发球（<kbd>↓</kbd>+<kbd>U</kbd> 平抽）</li>
+                <li><kbd>I</kbd> 或 <kbd>2</kbd> 网前轻吊</li>
+                <li><kbd>O</kbd> 或 <kbd>3</kbd> 大力扣杀 / 偷发后场球</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ultra-Slim Single-Line Controls Legend Strip -->
+      <div class="controls-legend" role="note" aria-label="快捷操作提示">
+        <div class="legend-items">
+          <span><kbd>A</kbd> <kbd>D</kbd> 移动</span>
+          <span><kbd>Shift</kbd> 冲刺</span>
+          <span><kbd>W</kbd> 起跳</span>
+          <span><kbd>J</kbd> 高远/短发</span>
+          <span><kbd>K</kbd> 吊球</span>
+          <span><kbd>L</kbd>/<kbd>空格</kbd> 跳杀/偷后场</span>
+          <span id="legend-doubles-only"><kbd>Q</kbd> 换人 · <kbd>Tab</kbd> 阵型</span>
+        </div>
+        <button type="button" id="btn-keymap-toggle" class="legend-help-btn" aria-expanded="false" aria-controls="keymap-popover">
+          查看完整键位
+        </button>
+      </div>
+    </main>
+  </div>
+
+  <!-- Full-viewport start menu -->
+  <div id="start-menu-overlay" class="start-menu-overlay" role="dialog" aria-modal="true" aria-labelledby="start-menu-title">
+    <div class="start-menu-panel">
+      <header class="smenu-hero">
+        <span class="smenu-brand">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m11 17-4-4 7.5-9.5L21 10l-10 7ZM7 13l-2 2a2.8 2.8 0 0 0 4 4l2-2m5-12-7 10m10-7-9 8"/>
+          </svg>
+          <span>羽毛球对战</span>
+        </span>
+        <div class="smenu-utilities" role="group" aria-label="音效与显示">
+          <button type="button" id="btn-menu-sound" class="smenu-utility" aria-label="音效" aria-pressed="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M11 5 6 9H3v6h3l5 4V5Zm4 4a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>
+            </svg>
+            <span id="menu-sound-label" aria-hidden="true">音效开</span>
+          </button>
+          <button type="button" id="btn-menu-fullscreen" class="smenu-utility" aria-label="全屏" aria-pressed="false">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+              <path d="M9 4H4v5m11-5h5v5m0 6v5h-5m-11-5v5h5"/>
+            </svg>
+            <span id="menu-fullscreen-label" aria-hidden="true">全屏</span>
+          </button>
+        </div>
+      </header>
+      <p id="menu-display-status" class="smenu-display-status hidden" role="status"></p>
+
+      <div id="smenu-main-view" class="smenu-main-view">
+        <div class="smenu-landing">
+          <h2 id="start-menu-title" class="smenu-title">
+            <span class="smenu-title-word"><span class="smenu-title-echo" aria-hidden="true">羽智双星</span>羽智双星</span>
+          </h2>
+          <p class="smenu-subtitle">单打、双打与本地同屏</p>
+
+          <div class="smenu-play-actions">
+            <button type="button" id="btn-menu-resume" class="smenu-utility hidden">继续对局 <kbd>Esc</kbd></button>
+            <button type="button" id="card-mode-single" class="smenu-play" aria-describedby="mcard-single-desc">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.8v14.4a1 1 0 0 0 1.5.86l12-7.2a1 1 0 0 0 0-1.72l-12-7.2A1 1 0 0 0 7 4.8Z"/></svg>
+              <span>开始游戏</span>
+              <span id="mcard-single-title" class="smenu-play-format">单人双打</span>
+            </button>
+            <button type="button" id="btn-sub-controls" class="smenu-utility">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+                <rect x="2" y="5" width="20" height="14" rx="2"/>
+                <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M9 13h6"/>
+              </svg>
+              操作说明
+            </button>
+          </div>
+          <p id="mcard-single-desc" class="sr-only">和电脑搭档组队，挑战所选难度的对手。</p>
+
+          <div class="smenu-quick-bar" aria-label="赛前快捷参数配置">
+            <div class="qgroup">
+              <span class="qlabel">赛制</span>
+              <div class="qpills" role="group" aria-label="选择单打或双打">
+                <button type="button" class="qpill qpill-active" data-qmode="doubles" aria-pressed="true">双打</button>
+                <button type="button" class="qpill" data-qmode="singles" aria-pressed="false">单打</button>
+              </div>
+            </div>
+
+            <div class="qgroup">
+              <span class="qlabel">目标局分</span>
+              <div class="qpills" role="group" aria-label="选择目标局分">
+                <button type="button" class="qpill" data-qscore="7" aria-pressed="false">7 分</button>
+                <button type="button" class="qpill qpill-active" data-qscore="11" aria-pressed="true">11 分</button>
+                <button type="button" class="qpill" data-qscore="21" aria-pressed="false">21 分</button>
+              </div>
+            </div>
+
+            <div class="qgroup">
+              <span class="qlabel">对手</span>
+              <div class="qpills" role="group" aria-label="选择单人挑战对手难度">
+                <button type="button" class="qpill" data-qdiff="ai_rl_novice" aria-pressed="false">入门</button>
+                <button type="button" class="qpill qpill-active" data-qdiff="ai_utility" aria-pressed="true">战术</button>
+                <button type="button" class="qpill" data-qdiff="ai_rl_master" aria-pressed="false">大师</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="smenu-modes-grid" role="group" aria-label="其他对战模式">
+          <button type="button" id="card-mode-coop" class="mode-card">
+            <div class="mcard-head">
+              <strong id="mcard-coop-title">双人同屏合作</strong>
+              <span class="mcard-arrow" aria-hidden="true">→</span>
+            </div>
+            <span id="mcard-coop-desc">两人组队对战电脑</span>
+          </button>
+
+          <button type="button" id="card-mode-spectate" class="mode-card">
+            <div class="mcard-head">
+              <strong>观战</strong>
+              <span class="mcard-arrow" aria-hidden="true">→</span>
+            </div>
+            <span>大师选手对阵基础选手</span>
+          </button>
+
+          <button type="button" id="card-mode-custom" class="mode-card" aria-expanded="false" aria-controls="menu-custom-lobby">
+            <div class="mcard-head">
+              <strong>自定义对局</strong>
+              <span class="mcard-arrow" id="custom-card-chevron" aria-hidden="true">▾</span>
+            </div>
+            <span>自行安排席位与战术阵型</span>
+          </button>
+        </div>
+
+        <!-- Inline Expandable Custom 4-Seat Lobby -->
+        <div id="menu-custom-lobby" class="menu-custom-lobby hidden" role="region" aria-label="自定义四席位配置大厅">
+          <div class="lobby-grid">
+            <div class="seat-item">
+              <label for="menu-ctrl-L1">蓝方一号 (主将)</label>
+              <select id="menu-ctrl-L1" class="ui-select-sm">
+                <option value="human_p1" selected>玩家一</option>
+                <option value="ai_fsm">基础选手</option>
+                <option value="ai_utility">战术选手</option>
+                <option value="ai_rl_novice">入门选手</option>
+                <option value="ai_rl_club">进阶选手</option>
+                <option value="ai_rl_master">大师选手</option>
+              </select>
+            </div>
+            <div class="seat-item" id="menu-wrap-L2">
+              <label for="menu-ctrl-L2">蓝方二号 (搭档)</label>
+              <select id="menu-ctrl-L2" class="ui-select-sm">
+                <option value="human_p2">玩家二</option>
+                <option value="ai_fsm">基础选手</option>
+                <option value="ai_utility" selected>战术选手</option>
+                <option value="ai_rl_novice">入门选手</option>
+                <option value="ai_rl_club">进阶选手</option>
+                <option value="ai_rl_master">大师选手</option>
+              </select>
+            </div>
+            <div class="seat-item">
+              <label for="menu-ctrl-R1">红方一号 (对手A)</label>
+              <select id="menu-ctrl-R1" class="ui-select-sm">
+                <option value="human_p2">玩家二</option>
+                <option value="ai_fsm">基础选手</option>
+                <option value="ai_utility" selected>战术选手</option>
+                <option value="ai_rl_novice">入门选手</option>
+                <option value="ai_rl_club">进阶选手</option>
+                <option value="ai_rl_master">大师选手</option>
+              </select>
+            </div>
+            <div class="seat-item" id="menu-wrap-R2">
+              <label for="menu-ctrl-R2">红方二号 (对手B)</label>
+              <select id="menu-ctrl-R2" class="ui-select-sm">
+                <option value="ai_fsm" selected>基础选手</option>
+                <option value="ai_utility">战术选手</option>
+                <option value="ai_rl_novice">入门选手</option>
+                <option value="ai_rl_club">进阶选手</option>
+                <option value="ai_rl_master">大师选手</option>
+              </select>
+            </div>
+            <div class="seat-item" id="menu-wrap-formation">
+              <label for="menu-formation-left">双打战术阵型预设</label>
+              <select id="menu-formation-left" class="ui-select-sm">
+                <option value="auto" selected>智能攻防轮转</option>
+                <option value="attack_fb">前封后攻</option>
+                <option value="defense_ss">分区协防</option>
+              </select>
+            </div>
+          </div>
+          <div class="lobby-footer">
+            <button type="button" id="btn-start-custom" class="ui-btn ui-btn-primary">
+              开始自定义对局 →
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub-Modal Container (Replaces smenu-main-view smoothly when opened; Esc returns to Main Menu) -->
+      <div id="smenu-submodal-container" class="smenu-submodal hidden" role="region" aria-live="polite">
+        <div class="submodal-topbar">
+          <h3 id="submodal-heading">功能面板</h3>
+          <button type="button" id="btn-submodal-back" class="ui-btn ui-btn-icon">
+            <span>← 返回主菜单 (Esc)</span>
+          </button>
+        </div>
+
+        <!-- Sub-Modal 1: Controls & Core Gameplay Rules -->
+        <div id="subpanel-controls" class="subpanel hidden">
+          <div class="sub-two-col">
+            <div class="sub-card">
+              <h4>玩家一 键位（主键盘区）</h4>
+              <ul class="sub-keylist">
+                <li><span>左右移动 / 冲刺</span><span><kbd>A</kbd> <kbd>D</kbd> / <kbd>Shift</kbd></span></li>
+                <li><span>起跳争高点（配合跳杀）</span><span><kbd>W</kbd></span></li>
+                <li><span>高远球 / 发网前小球</span><span><kbd>J</kbd></span></li>
+                <li><span>平抽快挡穿越</span><span><kbd>S</kbd> + <kbd>J</kbd></span></li>
+                <li><span>网前轻吊小球</span><span><kbd>K</kbd></span></li>
+                <li><span>暴力跳杀 / 偷发后场球</span><span><kbd>L</kbd> 或 <kbd>空格</kbd></span></li>
+                <li><span>双打切换主控 / 切换阵型</span><span><kbd>Q</kbd> / <kbd>Tab</kbd></span></li>
+              </ul>
+            </div>
+            <div class="sub-card">
+              <h4>玩家二 键位（方向键区）</h4>
+              <ul class="sub-keylist">
+                <li><span>左右移动 / 冲刺</span><span><kbd>←</kbd> <kbd>→</kbd> / <kbd>右 Ctrl</kbd> 或 <kbd>/</kbd></span></li>
+                <li><span>起跳争高点</span><span><kbd>↑</kbd></span></li>
+                <li><span>高远球 / 发网前小球</span><span><kbd>U</kbd> 或 <kbd>1</kbd></span></li>
+                <li><span>平抽快挡穿越</span><span><kbd>↓</kbd> + <kbd>U</kbd></span></li>
+                <li><span>网前轻吊小球</span><span><kbd>I</kbd> 或 <kbd>2</kbd></span></li>
+                <li><span>暴力跳杀 / 偷发后场球</span><span><kbd>O</kbd> 或 <kbd>3</kbd></span></li>
+                <li><span>对局中呼出主菜单</span><span><kbd>Esc</kbd></span></li>
+              </ul>
+            </div>
+          </div>
+          <div class="sub-card sub-rules-box">
+            <h4>发球规则与体力</h4>
+            <p><strong>双打发球。</strong>发球必须越过前发球线（距网 <code>1.98 米</code>）；<strong>双打发球后发球线比底线内缩 <code>0.76 米</code>（宽而短）</strong>，进入多拍后恢复全长 <code>13.40 米</code> 底线；单打发球有效区直达全底线。</p>
+            <p><strong>体力。</strong>冲刺、起跳和扣杀会消耗体力。双打时，搭档追球，你可以站定恢复体力。体力低于 25% 时无法冲刺，跳得更低，击球也会变弱。</p>
+          </div>
+        </div>
+
+        <!-- Sub-Modal 2: Anime Character Skin Wardrobe -->
+        <div id="subpanel-skins" class="subpanel hidden">
+          <div class="smenu-skin-cards" id="smenu-skin-cards">
+            <!-- Populated dynamically from SKIN_LIST -->
+          </div>
+          <div class="sub-card">
+            <h4>出战球员皮肤分配（与局内实时同步）</h4>
+            <div class="skin-assign-strip">
+              <div class="seat-item">
+                <label for="smenu-skin-L1">蓝方一号 形象</label>
+                <select id="smenu-skin-L1" class="ui-select-sm"></select>
+              </div>
+              <div class="seat-item">
+                <label for="smenu-skin-L2">蓝方二号 形象</label>
+                <select id="smenu-skin-L2" class="ui-select-sm"></select>
+              </div>
+              <div class="seat-item">
+                <label for="smenu-skin-R1">红方一号 形象</label>
+                <select id="smenu-skin-R1" class="ui-select-sm"></select>
+              </div>
+              <div class="seat-item">
+                <label for="smenu-skin-R2">红方二号 形象</label>
+                <select id="smenu-skin-R2" class="ui-select-sm"></select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub-Modal 3: Game Settings -->
+        <div id="subpanel-settings" class="subpanel hidden">
+          <div class="settings-list">
+            <div class="setting-row">
+              <div>
+                <strong>赛场合成音效开关</strong>
+                <p>播放击球、擦网和得分提示音</p>
+              </div>
+              <button type="button" id="smenu-toggle-sound" class="ui-btn ui-btn-active" aria-pressed="true">
+                音效 · 开启
+              </button>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <strong>主音量大小 (<span id="smenu-vol-label" class="tabular">80%</span>)</strong>
+                <p>调节游戏整体音量</p>
+              </div>
+              <div class="vol-slider-wrap">
+                <label for="smenu-vol-slider" class="sr-only">主音量滑块</label>
+                <input type="range" id="smenu-vol-slider" min="0" max="100" step="1" value="80" />
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <strong>落点提示</strong>
+                <p>在场上显示预测球路、落点和接球提示</p>
+              </div>
+              <button type="button" id="smenu-toggle-overlay" class="ui-btn ui-btn-active" aria-pressed="true">
+                落点提示 · 开启
+              </button>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <strong>全屏沉浸赛事显示</strong>
+                <p>铺满屏幕显示游戏</p>
+              </div>
+              <button type="button" id="smenu-toggle-fullscreen" class="ui-btn">
+                进入全屏
+              </button>
+            </div>
+          </div>
+          <details class="rl-trainer-box">
+            <summary>陪练训练</summary>
+            <div class="rl-trainer-top">
+              <div class="rl-btns">
+                <button type="button" id="btn-train-step" class="ui-btn ui-btn-accent ui-btn-xs">
+                  训练 40 局
+                </button>
+                <button type="button" id="btn-apply-rl" disabled class="ui-btn ui-btn-xs">
+                  应用到当前对局
+                </button>
+              </div>
+              <p class="rl-desc" id="rl-status-text">可安排陪练进行加练</p>
+              <div class="rl-metrics-strip tabular">
+                <div class="rl-kpi">
+                  <span>训练轮次</span>
+                  <strong id="rl-kpi-gen">第 20 轮</strong>
+                </div>
+                <div class="rl-kpi">
+                  <span>对基础选手胜率</span>
+                  <strong id="rl-kpi-win" class="kpi-emerald">100.0%</strong>
+                </div>
+                <div class="rl-kpi">
+                  <span>训练评分</span>
+                  <strong id="rl-kpi-reward" class="kpi-sky">+16.60</strong>
+                </div>
+              </div>
+            </div>
+            <canvas id="rl-chart-canvas" width="380" height="82" aria-label="陪练训练胜率和得分趋势"></canvas>
+          </details>
+        </div>
+
+        <!-- Sub-Modal 4: AI Architecture & Local Career Records -->
+        <div id="subpanel-algo" class="subpanel hidden">
+          <div class="sub-card career-detail-card">
+            <div class="career-detail-head">
+              <h4>战绩记录</h4>
+              <button type="button" id="btn-reset-career" class="ui-btn ui-btn-danger ui-btn-xs">
+                重置本地战绩
+              </button>
+            </div>
+            <div class="career-detail-grid tabular">
+              <div class="cd-item"><span>累计完赛局数</span><strong id="cd-matches">0 场</strong></div>
+              <div class="cd-item"><span>玩家胜场</span><strong id="cd-wins" class="kpi-emerald">0 胜 (0%)</strong></div>
+              <div class="cd-item"><span>最高球速</span><strong id="cd-peak" class="txt-right">0 公里/时</strong></div>
+              <div class="cd-item"><span>最长回合</span><strong id="cd-rally" class="txt-left">0 拍</strong></div>
+              <div class="cd-item"><span>总击球数</span><strong id="cd-shots">0 拍</strong></div>
+              <div class="cd-item"><span>总扣杀数</span><strong id="cd-smashes">0 次</strong></div>
+            </div>
+          </div>
+        </div>
+        <div id="subpanel-venues" class="subpanel hidden">
+          <div class="venue-grid" role="group" aria-label="比赛球馆">
+            <button type="button" id="btn-venue-classic" class="venue-card" aria-pressed="true">
+              <img class="venue-preview" src="./assets/venues/classic.jpg" alt="" loading="lazy" />
+              <strong>经典球馆</strong>
+            </button>
+            <button type="button" id="btn-venue-morning" class="venue-card" aria-pressed="false">
+              <img class="venue-preview" src="./assets/venues/morning.jpg" alt="" loading="lazy" />
+              <strong>晨光训练馆</strong>
+            </button>
+            <button type="button" id="btn-venue-night" class="venue-card" aria-pressed="false">
+              <img class="venue-preview" src="./assets/venues/night.jpg" alt="" loading="lazy" />
+              <strong>夜赛主馆</strong>
+            </button>
+            <button type="button" id="btn-venue-rain" class="venue-card" aria-pressed="false">
+              <img class="venue-preview" src="./assets/venues/rain.jpg" alt="" loading="lazy" />
+              <strong>松雨球馆</strong>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <footer class="smenu-footer">
+        <div class="smenu-career-strip tabular" aria-label="本地战绩">
+          <div class="career-chip"><span>最高球速</span><strong id="career-peak">0 公里/时</strong></div>
+          <div class="career-chip"><span>累计对局</span><strong id="career-matches">0 场</strong></div>
+          <div class="career-chip"><span>玩家胜场</span><strong id="career-wins">0 胜</strong></div>
+          <div class="career-chip"><span>最长回合</span><strong id="career-rally">0 拍</strong></div>
+        </div>
+        <nav class="smenu-footer-nav" aria-label="主菜单更多功能">
+          <button type="button" id="btn-sub-venues" class="smenu-foot-btn">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="2"/>
+              <path d="M12 4v16M7 4v16M17 4v16"/>
+            </svg>
+            <span>选择球馆</span>
+          </button>
+          <button type="button" id="btn-sub-skins" class="smenu-foot-btn">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"></path>
+            </svg>
+            <span>角色皮肤</span>
+          </button>
+
+          <button type="button" id="btn-sub-settings" class="smenu-foot-btn">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line>
+              <line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line>
+              <line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line>
+              <line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line>
+            </svg>
+            <span>游戏设置</span>
+          </button>
+
+          <button type="button" id="btn-sub-algo" class="smenu-foot-btn">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+              <rect x="9" y="9" width="6" height="6"></rect>
+              <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"></path>
+            </svg>
+            <span>本地战绩</span>
+          </button>
+        </nav>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Standalone bundled game script (works on both file:// double-click and http:// server) -->
+  <script src="./dist/game.bundle.js"></script>
+</body>
+</html>
